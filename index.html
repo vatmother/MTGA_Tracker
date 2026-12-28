@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTGA戦績</title>
+<style>
+:root{--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--accent:#1b64be;
+--win:#257de0;--loss:#dc3c3d;--mid:#efefef;--b1:#cce3fd;--b2:#9dc8f7;--b3:#6aabf1;--r1:#fbd9d9;--r2:#f4b1b1;--r3:#ea8787;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--accent:#6aabf1;
+--win:#338ced;--mid:#383838;--b1:#1d3550;--b2:#1a4678;--b3:#1757ac;--r1:#4a2626;--r2:#6e2c2d;--r3:#963435;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.6 "Yu Gothic UI","Meiryo",sans-serif}
+header{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--grid)}
+h1{font-size:17px;margin:0}h2{font-size:16px;margin:0 0 4px}
+nav{display:flex;gap:4px;margin-right:auto}header button{white-space:nowrap}
+button,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:5px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+button.primary{background:#1b64be;border-color:#1b64be;color:#fff}
+nav button{border-color:transparent}nav button[aria-selected=true]{color:var(--accent);font-weight:700;border-bottom:2px solid var(--accent);border-radius:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px}
+.bar label{color:var(--ink2);display:flex;gap:6px;align-items:center}
+select{max-width:320px}input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:5px 10px;max-width:100%}
+section{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:16px;margin-bottom:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:12px 16px}
+.tile b{display:block;font-size:26px;line-height:1.3;font-weight:600}
+.sub{color:var(--ink2);font-size:13px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th{font-weight:600;color:var(--ink2);font-size:13px;text-align:left;white-space:nowrap}
+th,td{padding:6px 10px;border-bottom:1px solid var(--grid)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.nw{white-space:nowrap}
+.wb{display:inline-block;width:110px;height:8px;background:var(--mid);border-radius:4px;position:relative;vertical-align:middle}
+.wb i{position:absolute;left:0;top:0;bottom:0;background:var(--win);border-radius:4px}
+.wb::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--ink2)}
+.res{display:inline-block;min-width:4em}.res::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--axis)}
+.res.w::before{background:var(--win)}.res.l::before{background:var(--loss)}
+tr.row{cursor:pointer}tr.row:hover{background:var(--page)}tr.det td{color:var(--ink2);background:var(--page)}
+.ci{position:relative;display:block;width:220px;height:18px;background:linear-gradient(var(--axis),var(--axis)) 50% 0/1px 100% no-repeat}
+.ci i{position:absolute;top:8px;height:2px;background:var(--ink2)}.ci b{position:absolute;top:4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--ink2);box-shadow:0 0 0 2px var(--surface)}
+.ci.w b,.ci.w i{background:var(--win)}.ci.l b,.ci.l i{background:var(--loss)}.ci.s b{background:var(--surface);border:2px solid var(--axis)}
+.mx{border-collapse:separate;border-spacing:2px;width:auto}.mx th,.mx td{border:0}
+.mx td{width:62px;min-width:62px;height:42px;padding:2px;text-align:center;border-radius:4px;line-height:1.2;background:var(--mid);font-variant-numeric:tabular-nums}
+.mx td small{display:block;font-size:11px;opacity:.8}.mx td.few{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--grid)}
+.mx thead th{vertical-align:bottom;white-space:normal;width:62px;font-size:12px;line-height:1.25;padding:2px;text-align:center;overflow-wrap:anywhere}
+.mx tbody th{position:sticky;left:0;background:var(--surface);color:var(--ink);max-width:210px;white-space:normal;padding:2px 8px 2px 0}
+.mx tr.me th{color:var(--accent)}
+.key{display:flex;gap:4px 14px;flex-wrap:wrap;margin:6px 0 10px;font-size:13px;color:var(--ink2)}.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--c);margin-right:5px;vertical-align:-2px;border:1px solid var(--grid)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:8px 10px;border-radius:6px;font-size:13px;max-width:300px;white-space:pre-line;display:none;z-index:9}
+#warn{border:2px solid #f18a59}#warn ul{margin:6px 0 0;padding-left:20px}
+.fix{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;color:var(--ink)}.fix input{width:260px}
+.ex{margin:10px 0 0;padding:0;list-style:none}.ex li{padding:8px 0;border-top:1px solid var(--grid)}
+.big{font-size:20px;font-weight:600}
+#msg{color:var(--ink2);font-size:13px}#msg.err{color:var(--loss);font-weight:600}
+.empty{padding:24px;text-align:center;color:var(--ink2)}
+a{color:var(--accent)}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>MTGA戦績</h1>
+  <nav role="tablist"><button role="tab" id="t1" aria-selected="true">自分の戦績</button><button role="tab" id="t2" aria-selected="false">デッキ相性</button><button role="tab" id="t3" aria-selected="false">プレイ分析</button></nav>
+  <span id="msg" role="status"></span>
+  <button id="sync">ログを今すぐ確認</button>
+  <button id="folder">保存フォルダーを開く</button>
+  <button id="quit">終了</button>
+</header>
+<main>
+  <section id="warn" role="alert" hidden></section>
+  <div id="p1">
+    <div class="bar">
+      <label>期間 <select id="fDays"><option value="0">すべて</option><option value="1">今日</option><option value="7">7日間</option><option value="30">30日間</option></select></label>
+      <label>デッキ <select id="fDeck"></select></label>
+      <label>イベント <select id="fEvent"></select></label>
+      <label id="pcBox">PC <select id="fPc"></select></label>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="two">
+      <section><h2>自分のデッキ別</h2><div class="scroll" id="byDeck"></div></section>
+      <section><h2>相手のデッキ別</h2><div class="sub">相手が見せたカードからの推定です。違うときは、下の対戦履歴で直せます。</div><div class="scroll" id="byOpp"></div></section>
+    </div>
+    <section><h2>対戦履歴</h2><div class="sub">行を押すと、相手が見せたカードの確認と、相手のデッキ名の修正ができます。</div><div class="scroll" id="hist"></div></section>
+    <section><h2>複数のPCの記録</h2>
+      <div class="sub">アプリのフォルダーをDropboxなどに置き、各PCでその中の「MTGA戦績.bat」を開くと、すべてのPCの戦績を合算します。ログには相手の名前やアカウント情報が含まれるため、フォルダーを他の人と共有しないでください。</div>
+      <div id="shInfo" class="scroll"></div>
+    </section>
+    <div class="sub" id="store"></div>
+  </div>
+  <div id="p2" hidden>
+    <div class="bar">
+      <label>フォーマット <select id="mFmt"><option value="Standard">スタンダード</option><option value="Pioneer">パイオニア</option></select></label>
+      <label>期間 <select id="mDays"><option value="30">30日間</option><option value="60" selected>60日間</option><option value="90">90日間</option></select></label>
+      <button id="mUpd" class="primary">大会データを更新</button>
+      <span class="sub" id="mInfo"></span>
+    </div>
+    <section id="mine">
+      <h2>自分のデッキの相性</h2>
+      <div class="bar" style="margin:8px 0"><label>デッキ <select id="myDeck"></select></label><label>比べ方 <select id="myMode"><option value="auto">似ているデッキ（自動）</option><option value="0.7">似ているデッキ（70%以上一致）</option><option value="0.5">似ているデッキ（50%以上一致）</option><option value="0.4">似ているデッキ（40%以上一致）</option><option value="arch">分類名で照合</option></select></label><label id="archBox">分類 <select id="myArch"></select></label></div>
+      <div id="simInfo"></div>
+      <div id="myOut" class="scroll"></div>
+      <div id="simEx"></div>
+    </section>
+    <section>
+      <h2>デッキ同士の勝率</h2>
+      <div class="sub">左のデッキから見た、上のデッキに対する勝率です。小さい数字は試合数です。</div>
+      <div class="key" id="key"></div>
+      <div class="scroll" id="matrix"></div>
+    </section>
+    <section><h2>使用率と全体の勝率</h2><div class="sub">勝率は同じデッキ同士の対戦を除きます。</div><div class="scroll" id="share"></div></section>
+    <div class="sub">出典: <a href="https://github.com/Jiliac/MTGODecklistCache" target="_blank" rel="noopener">MTGODecklistCache</a>、分類ルール: <a href="https://github.com/Jiliac/MTGOFormatData" target="_blank" rel="noopener">MTGOFormatData</a>。melee.ggとMTGOの大会（主にBO3）の結果で、MTGAのランク戦やBO1の成績ではありません。MTGO分は上位の対戦だけが公開されています。</div>
+  </div>
+  <div id="p3" hidden>
+    <div class="bar">
+      <label>期間 <select id="aDays"><option value="0">すべて</option><option value="7">7日間</option><option value="30">30日間</option><option value="90">90日間</option></select></label>
+      <label>デッキ <select id="aDeck"></select></label>
+      <label>イベント <select id="aEvent"></select></label>
+      <span class="sub" id="aInfo"></span>
+    </div>
+    <section><h2>勝率に差が出ている点</h2><div class="sub">2つの条件で勝率を比べ、差が偶然で起きる確率が5%未満なら「差あり」とします。原因とは限りません。</div><div class="scroll" id="aChecks"></div></section>
+    <div class="two">
+      <section><h2>先手と後手</h2><div class="scroll" id="aSide"></div></section>
+      <section><h2>デッキごとの先手と後手</h2><div class="scroll" id="aDecks"></div></section>
+      <section><h2>初手の土地枚数</h2><div class="sub">マリガン後に、実際に始めた手札の枚数です。</div><div class="scroll" id="aLand"></div></section>
+      <section><h2 id="aT4h"></h2><div class="sub">そのターンを終えたときに、場にあった枚数です。先に終わった試合は含みません。</div><div class="scroll" id="aT4"></div></section>
+      <section><h2>マリガン</h2><div class="scroll" id="aMull"></div></section>
+    </div>
+    <section><h2>カード別の勝率</h2><div class="sub">「引いた」は初手を含めて手札に来た試合です。差が大きいほど、引いた試合でよく勝っています。長い試合ほど多く引くため、序盤で決まる試合の影響も受けます。カードが多いほど、偶然「差あり」になるものも出ます。</div><div class="scroll" id="aCards"></div></section>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+const TOKEN='__TOKEN__',$=i=>document.getElementById(i);
+let S=null,M=null,wasBusy=false,lastSync=null,stopped=false,closedMsg='';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pct=x=>(x*100).toFixed(0)+'%',MIN=10;
+async function api(p,body){const r=await fetch(p,{method:body?'POST':'GET',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j}
+function msg(t,e){$('msg').textContent=t||'';$('msg').className=e?'err':''}
+function opts(el,list,keep){const v=keep===undefined?el.value:keep;el.innerHTML=list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('');if(list.some(x=>x[0]===v))el.value=v}
+function rec(ms){const w=ms.filter(m=>m.result==='勝ち').length,l=ms.filter(m=>m.result==='負け').length;return{w,l,n:w+l,r:w+l?w/(w+l):null}}
+const wr=r=>r.n?`<span class="wb"><i style="width:${r.r*100}%"></i></span> ${pct(r.r)}`:'—';
+
+function filtered(){const d=+$('fDays').value;let from=0;if(d===1)from=new Date().setHours(0,0,0,0);else if(d)from=Date.now()-d*864e5;
+  return S.matches.filter(m=>m.started>=from&&(!$('fDeck').value||m.deck===$('fDeck').value)&&(!$('fEvent').value||m.event===$('fEvent').value)&&(!$('fPc').value||m.pc===$('fPc').value))}
+function group(ms,key){const g=new Map();ms.forEach(m=>{const k=key(m);if(!g.has(k))g.set(k,[]);g.get(k).push(m)});
+  return[...g].map(([k,v])=>({k,...rec(v)})).sort((a,b)=>b.n-a.n)}
+function gtable(rows,head){return rows.length?`<table><thead><tr><th>${head}</th><th class="n">勝敗</th><th>勝率</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.k)}</td><td class="n">${r.w}勝 ${r.l}敗</td><td class="nw">${wr(r)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">該当する試合がありません</div>'}
+function drawWarn(){const w=S.warnings||[];$('warn').hidden=!w.length;$('warn').innerHTML=w.length?`<h2>⚠ 戦績を正しく記録できていないおそれがあります</h2><ul>${w.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+function drawShare(){const h=S.share;
+  $('shInfo').innerHTML=(h.broken?`<div>同期途中などで読めないログが${h.broken}個あります。次の確認でもう一度試します。</div>`:'')+`<table><thead><tr><th>PC</th><th class="n">ログ</th><th class="n">試合</th><th>最後のログ</th></tr></thead><tbody>${h.pcs.map(p=>`<tr><td>${esc(p.pc)}${p.me?'（このPC）':''}</td><td class="n">${p.files}個</td><td class="n">${p.matches}</td><td>${new Date(p.last).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'})}</td></tr>`).join('')}</tbody></table>`}
+const HOW={manual:'手動',like:'似た試合から'},opened=new Set();
+function detail(tr,m){
+  const used=S.matches.filter(x=>x.opp_how==='manual'&&x.format===m.format).map(x=>x.opp_arch),names=[...new Set([...used,...(S.archs[m.format||'']||[])])];
+  const why=m.opp_how==='like'?'名前を付けた試合とカードが似ているため、同じ名前にしています。':m.opp_how==='manual'?`自動の推定は「${m.opp_auto||'なし'}」です。`:'';
+  tr.insertAdjacentHTML('afterend',`<tr class="det"><td colspan="10">${m.opp_cards.length?m.opp_cards.map(esc).join('、'):'見せたカードはありません'}<form class="fix"><label>相手のデッキ名 <input list="dl-${esc(m.id)}" maxlength="60" value="${m.opp_how==='auto'?'':esc(m.opp_arch)}" placeholder="候補から選ぶか入力"></label><datalist id="dl-${esc(m.id)}">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button>保存</button>${m.opp_how==='manual'?'<button type="button">自動に戻す</button>':''}<span class="sub">${esc(why)}</span></form></td></tr>`);
+  const f=tr.nextElementSibling.querySelector('form'),inp=f.querySelector('input'),save=async v=>{try{await api('/api/opp',{id:m.id,arch:v});inp.blur();await loadState();msg(v?'相手のデッキ名を保存しました':'自動の推定に戻しました')}catch(e){fail(e)}};
+  f.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(v)save(v);else msg('デッキ名を入力してください',1)};
+  const back=f.querySelector('button[type=button]');if(back)back.onclick=()=>save('');
+}
+function drawMine(){
+  drawWarn();drawShare();
+  const uniq=k=>[...new Set(S.matches.map(m=>m[k]).filter(Boolean))].map(x=>[x,x]);
+  opts($('fDeck'),[['','すべて'],...uniq('deck')]);opts($('fEvent'),[['','すべて'],...uniq('event')]);opts($('fPc'),[['','すべて'],...uniq('pc')]);
+  const multi=uniq('pc').length>1;$('pcBox').hidden=!multi;
+  const ms=filtered(),a=rec(ms),p=rec(ms.filter(m=>m.on_play===1)),d=rec(ms.filter(m=>m.on_play===0));
+  const tile=(t,v,s)=>`<div class="tile"><span class="sub">${t}</span><b>${v}</b><span class="sub">${s}</span></div>`,f=r=>r.n?pct(r.r):'—',s=r=>`${r.w}勝 ${r.l}敗`;
+  $('tiles').innerHTML=tile('試合数',ms.length,ms.length-a.n?`うち引き分け・未完了 ${ms.length-a.n}`:'すべて勝敗あり')+tile('勝率',f(a),s(a))+tile('先手の勝率',f(p),s(p))+tile('後手の勝率',f(d),s(d));
+  $('byDeck').innerHTML=gtable(group(ms,m=>m.deck),'デッキ');
+  const known=ms.filter(m=>m.opp_arch);
+  $('byOpp').innerHTML=known.length?gtable(group(known,m=>m.opp_arch).slice(0,15),'推定デッキ'):'<div class="empty">「デッキ相性」で大会データを更新すると、分類ルールが入り、推定できるようになります</div>';
+  $('hist').innerHTML=ms.length?`<table><thead><tr><th>日時</th><th>結果</th><th>自分のデッキ</th><th>相手</th><th>相手のデッキ</th><th>先後</th><th class="n">ターン</th><th>終了</th><th>イベント</th>${multi?'<th>PC</th>':''}</tr></thead><tbody>${ms.map((m,i)=>`<tr class="row" tabindex="0" data-i="${i}"><td class="nw">${new Date(m.started).toLocaleString('ja-JP',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td class="nw"><span class="res ${m.result==='勝ち'?'w':m.result==='負け'?'l':''}">${esc(m.result)}</span></td><td>${esc(m.deck)}</td><td>${esc(m.opponent)}</td><td>${esc(m.opp_arch||'—')}${HOW[m.opp_how]?` <span class="sub nw">${HOW[m.opp_how]}</span>`:''}</td><td class="nw">${m.on_play===1?'先手':m.on_play===0?'後手':'—'}</td><td class="n">${m.turns||'—'}</td><td class="nw">${esc(m.reason||'—')}</td><td>${esc(m.event)}${m.best_of?' BO'+m.best_of:''}</td>${multi?`<td>${esc(m.pc)}</td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty">該当する試合がありません</div>';
+  document.querySelectorAll('tr.row').forEach(tr=>{const m=ms[tr.dataset.i],go=()=>{const n=tr.nextElementSibling;if(n&&n.className==='det'){opened.delete(m.id);return n.remove()}opened.add(m.id);detail(tr,m)};
+    if(opened.has(m.id))detail(tr,m);
+    tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+  $('store').textContent=`ログ${S.files}個（元のサイズで${(S.bytes/1048576).toFixed(0)}MB）を ${S.dir} に保存済み。この画面を開いている間は1分ごとに確認します。`+(S.csv_pending?' 戦績.csv が他のアプリで開かれているため、閉じたあとに更新します。':'');
+}
+let aSeq=0;
+const wrr=r=>r.n?`${pct(r.w/r.n)} <span class="sub">${r.w}勝${r.n-r.w}敗</span>`:'—',num=x=>x==null?'—':x.toFixed(1),frac=a=>a[1]?`${pct(a[0]/a[1])} <span class="sub">${a[0]}/${a[1]}</span>`:'—';
+const ciOf=r=>r.n?`<span class="ci" data-tip="${esc(`${r.w}勝 ${r.n-r.w}敗（${pct(r.w/r.n)}）\n95%信頼区間 ${pct(r.lo)}〜${pct(r.hi)}`)}"><i style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></i><b style="left:${r.w/r.n*100}%"></b></span>`:'—';
+const none='<div class="empty">該当する試合がありません</div>';
+function splitTable(rows,head){return rows.length?`<table><thead><tr><th>${head}</th><th class="n">全体</th><th class="n">先手</th><th class="n">後手</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.k)}</td><td class="n">${wrr(r.all)}</td><td class="n">${wrr(r.play)}</td><td class="n">${wrr(r.draw)}</td></tr>`).join('')}</tbody></table>`:none}
+async function loadAnalysis(){
+  const seq=++aSeq,uniq=k=>[...new Set(S.matches.map(m=>m[k]).filter(Boolean))].map(x=>[x,x]);
+  opts($('aDeck'),[['','すべて'],...uniq('deck')]);opts($('aEvent'),[['','すべて'],...uniq('event')]);
+  const d=+$('aDays').value,a=await api('/api/analysis?'+new URLSearchParams({since:d?Date.now()-d*864e5:0,deck:$('aDeck').value,event:$('aEvent').value}));
+  if(seq!==aSeq)return;
+  $('aInfo').textContent=`勝敗の付いた${a.games}ゲーム`+(a.games-a.kept?`（うち${a.games-a.kept}は開始前に終わり、初手の記録なし）`:'');
+  $('aChecks').innerHTML=a.checks.length?`<table><thead><tr><th>比べる点</th><th>条件1</th><th>条件2</th><th>判定</th><th class="n">偶然で起きる確率</th></tr></thead><tbody>${a.checks.map(c=>`<tr><td>${esc(c.label)}</td><td>${esc(c.a)}: ${wrr(c.ra)}</td><td>${esc(c.b)}: ${wrr(c.rb)}</td><td class="nw">${c.p<.05?'<b>差あり</b>':'はっきりしない'}</td><td class="n">${c.p<.01?'1%未満':(c.p*100).toFixed(1)+'%'}</td></tr>`).join('')}</tbody></table>`:none;
+  const p=a.play,q=a.draw,n=a.land_turn,row=(t,x,y)=>`<tr><td>${t}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
+  $('aSide').innerHTML=a.games?`<table><thead><tr><th></th><th class="n">先手</th><th class="n">後手</th></tr></thead><tbody>${row('勝率',wrr(p.rec),wrr(q.rec))}${row('初手の土地（平均）',num(p.opening_lands),num(q.opening_lands))}${row('マリガンした割合',frac(p.mull),frac(q.mull))}${row(`自分の${n}ターン目の土地（平均）`,num(p.t4),num(q.t4))}${row(`${n}ターン目に土地が${n}枚なかった割合`,frac(p.t4_short),frac(q.t4_short))}${row('勝った試合の長さ（自分のターン数）',num(p.win_turn),num(q.win_turn))}${row('負けた試合の長さ（自分のターン数）',num(p.loss_turn),num(q.loss_turn))}</tbody></table>`:none;
+  $('aDecks').innerHTML=splitTable(a.by_deck,'デッキ');$('aLand').innerHTML=splitTable(a.by_land,'土地');$('aMull').innerHTML=splitTable(a.by_mull,'回数');
+  $('aT4h').textContent=`自分の${n}ターン目の土地枚数`;$('aT4').innerHTML=splitTable(a.by_t4,'土地');
+  $('aCards').innerHTML=a.cards.length?`<table><thead><tr><th>カード</th><th class="n">引いた試合</th><th>95%信頼区間</th><th class="n">引かなかった試合</th><th class="n">差</th><th>判定</th><th class="n">初手にあった試合</th><th class="n">使った試合</th></tr></thead><tbody>${a.cards.map(c=>`<tr><td>${esc(c.name)}</td><td class="n">${wrr(c.drawn)}</td><td>${ciOf(c.drawn)}</td><td class="n">${wrr(c.not)}</td><td class="n">${c.diff==null?'—':(c.diff>0?'+':'')+(c.diff*100).toFixed(0)+'pt'}</td><td class="nw">${!c.enough?'<span class="sub">データ不足</span>':c.p<.05?'<b>差あり</b>':'はっきりしない'}</td><td class="n">${wrr(c.open)}</td><td class="n">${wrr(c.played)}</td></tr>`).join('')}</tbody></table>`:none;
+}
+const stat=c=>{const[w,n,lo,hi]=c;return n<MIN?['s','データ不足']:lo>.5?['w','有利']:hi<.5?['l','不利']:['','はっきりしない']};
+const ciHtml=(c,t)=>`<span class="ci ${stat(c)[0]}" data-tip="${esc(t)}"><i style="left:${c[2]*100}%;width:${(c[3]-c[2])*100}%"></i><b style="left:${c[0]/c[1]*100}%"></b></span>`;
+function color(c){if(!c||c[1]<MIN)return'';const d=c[0]/c[1]-.5,a=Math.abs(d);if(a<.03)return'var(--mid)';return`var(--${d>0?'b':'r'}${a<.08?1:a<.15?2:3})`}
+const tipOf=(x,y,c)=>`${x}\n対 ${y}\n${c[0]}勝 ${c[1]-c[0]}敗（${pct(c[0]/c[1])}）\n95%信頼区間 ${pct(c[2])}〜${pct(c[3])}\n判定: ${stat(c)[1]}`;
+function drawMeta(){
+  const has=M.arch.length;
+  $('mInfo').textContent=has?`${M.tournaments}大会、${M.decks}デッキ、${M.matches}試合（更新 ${M.updated}）`:'まだデータがありません。「大会データを更新」を押してください。';
+  const top=M.arch.filter(a=>a.n>0).slice(0,12);
+  $('key').innerHTML=[['--r3','35%未満'],['--r2','35〜42%'],['--r1','42〜47%'],['--mid','47〜53%'],['--b1','53〜58%'],['--b2','58〜65%'],['--b3','65%以上']].map(([c,t])=>`<span style="--c:var(${c})">${t}</span>`).join('')+`<span style="--c:transparent">${MIN}試合未満（参考値）</span>`;
+  const mine=S.decks.find(d=>d.name===$('myDeck').value),me=mine&&mine.arch;
+  $('matrix').innerHTML=has?`<table class="mx"><thead><tr><th></th>${top.map(a=>`<th scope="col">${esc(a.name)}</th>`).join('')}</tr></thead><tbody>${top.map(a=>`<tr class="${a.name===me?'me':''}"><th scope="row">${esc(a.name)}</th>${top.map(b=>{if(a===b)return'<td class="few">同型</td>';const c=(M.cells[a.name]||{})[b.name];if(!c)return'<td class="few">—</td>';return`<td class="${c[1]<MIN?'few':''}" style="background:${color(c)}" data-tip="${esc(tipOf(a.name,b.name,c))}">${pct(c[0]/c[1])}<small>${c[1]}</small></td>`}).join('')}</tr>`).join('')}</tbody></table>`:'<div class="empty">データがありません</div>';
+  $('share').innerHTML=has?`<table><thead><tr><th>デッキ</th><th class="n">使用率</th><th class="n">使用数</th><th class="n">勝敗</th><th class="n">勝率</th><th>95%信頼区間（中央の線が50%）</th></tr></thead><tbody>${M.arch.slice(0,25).map(a=>{const c=[a.w,a.n,a.lo,a.hi];return`<tr><td>${esc(a.name)}</td><td class="n">${(a.share*100).toFixed(1)}%</td><td class="n">${a.decks}</td><td class="n">${a.w}勝 ${a.n-a.w}敗</td><td class="n">${a.n?pct(a.w/a.n):'—'}</td><td>${a.n?ciHtml(c,tipOf(a.name,'全体',c)):'—'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">データがありません</div>';
+  drawMyDeck();
+}
+let simSeq=0;
+async function drawMyDeck(){
+  const seq=++simSeq,ds=S.decks.filter(d=>d.format===$('mFmt').value),mode=$('myMode').value,byArch=mode==='arch';
+  opts($('myDeck'),ds.map(d=>[d.name,d.name]));
+  const d=ds.find(x=>x.name===$('myDeck').value);
+  $('mine').hidden=!M.arch.length;$('archBox').hidden=!byArch;
+  $('simInfo').innerHTML=$('simEx').innerHTML='';
+  if(!d){$('myArch').innerHTML='';$('myOut').innerHTML='<div class="empty">このフォーマットで使ったデッキがありません</div>';return}
+  opts($('myArch'),[['',`自動: ${d.auto||'判別不可'}`],...M.arch.map(a=>[a.name,a.name])],d.manual?d.arch:'');
+  if(!M.arch.length)return;
+  let cs=M.cells[d.arch]||{},who=d.arch;
+  if(!byArch){
+    $('myOut').innerHTML='<div class="empty">似ているデッキを探しています（最初は10秒ほどかかります）</div>';
+    let q;try{q=await api('/api/similar?'+new URLSearchParams({deck:d.name,format:$('mFmt').value,days:$('mDays').value,level:mode==='auto'?'':mode}))}catch(e){if(seq===simSeq){$('myOut').innerHTML='';fail(e)}return}
+    if(seq!==simSeq)return;
+    cs=q.cells;who='似ているデッキ';
+    const few=q.matches<100?`<div class="sub">試合数が少ないため、相手ごとの勝率は参考程度にしてください。${+$('mDays').value<90?'期間を90日にすると増えることがあります。':''}</div>`:'';
+    $('simInfo').innerHTML=q.decks?`<div>カードが<b>${Math.round(q.level*100)}%以上</b>一致する大会デッキ <b>${q.decks}個</b>、<b>${q.matches}試合</b>の成績です（土地を除いて比較）。</div>${q.all?`<div><span class="big">全体の勝率 ${pct(q.all[0]/q.all[1])}</span> <span class="sub">${q.all[0]}勝 ${q.all[1]-q.all[0]}敗、95%信頼区間 ${pct(q.all[2])}〜${pct(q.all[3])}</span></div>`:''}${few}`:'';
+    $('simEx').innerHTML=q.examples.length?`<h2 style="margin-top:16px">特に似ている大会デッキ</h2><div class="sub">自分のデッキとの違いです（土地を除く）。</div><ul class="ex">${q.examples.map(x=>`<li><b>${Math.round(x.sim*100)}%一致</b> ${esc(x.arch)}　<span class="sub">${esc(x.date)} ${/^https:\/\//.test(x.uri||'')?`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.event)}</a>`:esc(x.event)}</span><div class="sub">相手側だけ: ${esc(x.add.join('、')||'なし')}</div><div class="sub">自分側だけ: ${esc(x.cut.join('、')||'なし')}</div></li>`).join('')}</ul>`:'';
+    if(!q.decks){$('myOut').innerHTML='<div class="empty">この基準で似ている大会デッキが見つかりません。期間を延ばすか、一致率を下げるか、「分類名で照合」を選んでください。</div>';return}
+  }
+  const own=new Map(group(S.matches.filter(m=>m.deck===d.name&&m.opp_arch),m=>m.opp_arch).map(r=>[r.k,r]));
+  const rows=M.arch.filter(a=>(!byArch||a.name!==d.arch)&&(cs[a.name]||own.has(a.name))).slice(0,20);
+  if(!rows.length){$('myOut').innerHTML=byArch?`<div class="empty">「${esc(d.arch)}」の対戦データが大会にありません。「分類」で近いデッキを選ぶと、その相性を表示します。</div>`:'<div class="empty">似ているデッキの対戦記録がありません</div>';return}
+  $('myOut').innerHTML=`<table><thead><tr><th>相手のデッキ</th><th class="n">使用率</th><th>判定</th><th class="n">大会での勝率</th><th>95%信頼区間（中央の線が50%）</th><th class="n">自分の戦績</th></tr></thead><tbody>${rows.map(a=>{const c=cs[a.name],o=own.get(a.name);return`<tr><td>${esc(a.name)}</td><td class="n">${(a.share*100).toFixed(1)}%</td><td class="nw">${c?`<span class="res ${stat(c)[0]}" style="min-width:0">${stat(c)[1]}</span>`:'—'}</td><td class="n">${c?`${pct(c[0]/c[1])}（${c[1]}試合）`:'—'}</td><td>${c?ciHtml(c,tipOf(who,a.name,c)):'—'}</td><td class="n">${o?`${o.w}勝 ${o.l}敗`:'—'}</td></tr>`}).join('')}</tbody></table>`;
+}
+async function loadState(){S=await api('/api/state');lastSync=S.synced;drawMine();if(M)drawMeta();else if(!$('p2').hidden)await loadMeta();if(!$('p3').hidden)await loadAnalysis()}
+async function loadMeta(){M=await api(`/api/meta?format=${$('mFmt').value}&days=${$('mDays').value}`);opts($('myDeck'),S.decks.filter(d=>d.format===$('mFmt').value).map(d=>[d.name,d.name]));drawMeta()}
+const fail=e=>msg(e.message,1);
+function tab(n){[1,2,3].forEach(i=>{$('p'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)});if(n===2&&S)loadMeta().catch(fail);if(n===3&&S)loadAnalysis().catch(fail)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
+['aDays','aDeck','aEvent'].forEach(i=>$(i).onchange=()=>loadAnalysis().catch(fail));
+['fDays','fDeck','fEvent','fPc'].forEach(i=>$(i).onchange=drawMine);
+['mFmt','mDays'].forEach(i=>$(i).onchange=()=>loadMeta().catch(fail));
+$('myDeck').onchange=$('myMode').onchange=drawMeta;
+$('myArch').onchange=async()=>{try{await api('/api/deck',{name:$('myDeck').value,arch:$('myArch').value});await loadState()}catch(e){fail(e)}};
+async function start(p,b){try{const r=await api(p,b||{});msg(r.started?'処理を始めました':'別の処理中です。終わってからもう一度押してください。');wasBusy=wasBusy||r.started;poll()}catch(e){fail(e)}}
+$('sync').onclick=()=>start('/api/sync');
+$('mUpd').onclick=()=>start('/api/meta/update',{days:+$('mDays').value});
+$('folder').onclick=()=>api('/api/folder',{}).catch(fail);
+$('quit').onclick=async()=>{try{await api('/api/quit',{});stopped=true;msg('終了しました。このタブは閉じて構いません。')}catch(e){fail(e)}};
+async function poll(){if(stopped)return;try{const s=await api('/api/status'),b=s.busy&&s.kind!=='auto';
+  $('sync').disabled=$('mUpd').disabled=b;
+  if(s.error)msg(s.error,1);else if(b)msg(s.text);else if(wasBusy)msg(s.text);
+  if(!document.querySelector('.fix input:focus')&&((wasBusy&&!b)||(!s.busy&&s.synced!==lastSync))){await loadState();if(!$('p2').hidden)await loadMeta()}
+  wasBusy=b}catch(e){msg('アプリとの接続が切れました。「MTGA戦績.bat」を開き直してください。',1)}}
+(async()=>{msg('読み込み中');try{await loadState();if($('msg').textContent.startsWith('読み込み中'))msg('')}catch(e){fail(e)}setInterval(()=>poll(),2000)})();
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]'),p=$('tip');if(!t){p.style.display='none';return}
+  p.textContent=t.dataset.tip;p.style.display='block';p.style.left=Math.min(e.clientX+14,innerWidth-p.offsetWidth-8)+'px';p.style.top=Math.min(e.clientY+14,innerHeight-p.offsetHeight-8)+'px'});
+</script>
+</body>
+</html>

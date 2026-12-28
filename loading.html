@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTGA戦績</title>
+<style>
+:root{--page:#f9f9f9;--ink:#191919;--ink2:#666;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--ink:#efefef;--ink2:#9c9c9c;color-scheme:dark}}
+body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;background:var(--page);color:var(--ink);font:16px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+h1{font-size:22px;margin:0}p{margin:8px 0 0;color:var(--ink2);max-width:36em}
+</style>
+</head>
+<body>
+<main role="status"><h1>MTGA戦績を起動しています</h1><p id="t">準備ができると、自動で画面が切り替わります。</p></main>
+<script>
+// MTGA戦績.bat が最初に開く画面。アプリの準備ができたら本来の画面へ移る
+const URL_='http://127.0.0.1:47321/',from=Date.now();
+(async function wait(){
+  try{await fetch(URL_+'api/ping',{mode:'no-cors',cache:'no-store'});location.replace(URL_);return}catch(e){}
+  const s=Math.round((Date.now()-from)/1000);
+  if(s>=45)document.getElementById('t').textContent='起動に時間がかかっています。1分以上たっても変わらないときは、このタブを閉じて「MTGA戦績.bat」を開き直してください。それでも開かないときは、Pythonが入っているか確認してください。';
+  setTimeout(wait,300);
+})();
+</script>
+</body>
+</html>

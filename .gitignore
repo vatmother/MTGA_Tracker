@@ -1,0 +1,20 @@
+# 戦績・ログ（相手の名前やアカウント情報を含むため、公開しない）
+/Data/
+/Log/
+*.sqlite
+*.sqlite-*
+*.csv
+*.log
+*.log.gz
+settings.json
+archetype_rules.zip
+
+# 一時ファイル
+*.tmp
+__pycache__/
+*.pyc
+
+# OS・同期ソフト
+desktop.ini
+Thumbs.db
+.dropbox*
