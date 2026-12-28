@@ -28,7 +28,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
 import analysis
-import craft
 import metagame
 import mtgalog
 import share
@@ -230,9 +229,6 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == '/api/analysis':
                 gs = analysis.load_games(con, int(float(q.get('since') or 0)), q.get('deck') or '', q.get('event') or '')
                 return self._send(200, analysis.analyse(gs, CARDS))
-            if u.path == '/api/craft':
-                fmt = q.get('format') if q.get('format') in metagame.FORMATS else 'Standard'
-                return self._send(200, craft.suggest(con, CARDS, fmt, max(7, min(180, int(q.get('days') or 60))), q.get('side') == '1'))
             if u.path == '/api/similar':
                 fmt = q.get('format') if q.get('format') in metagame.FORMATS else 'Standard'
                 level = float(q.get('level') or 0)
@@ -263,17 +259,6 @@ class Handler(BaseHTTPRequestHandler):
             con = mtgalog.connect()
             try:
                 share.set_manual(con, 'deck_arch', str(body.get('name')), str(body.get('arch') or ''))
-                con.commit()
-                return self._send(200, {'ok': True})
-            finally:
-                con.close()
-        if self.path == '/api/owned':
-            name, n = str(body.get('name') or ''), str(body.get('n') or '')
-            if n not in ('', '0', '1', '2', '3', '4') or name not in craft.catalog(CARDS):
-                return self._send(400, {'error': 'カードか枚数が正しくありません'})
-            con = mtgalog.connect()
-            try:
-                share.set_manual(con, 'owned', name, n)
                 con.commit()
                 return self._send(200, {'ok': True})
             finally:

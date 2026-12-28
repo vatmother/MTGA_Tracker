@@ -61,7 +61,7 @@ a{color:var(--accent)}[hidden]{display:none!important}
 <body>
 <header>
   <h1>MTGA戦績</h1>
-  <nav role="tablist"><button role="tab" id="t1" aria-selected="true">自分の戦績</button><button role="tab" id="t2" aria-selected="false">デッキ相性</button><button role="tab" id="t3" aria-selected="false">プレイ分析</button><button role="tab" id="t4" aria-selected="false">デッキ作成</button></nav>
+  <nav role="tablist"><button role="tab" id="t1" aria-selected="true">自分の戦績</button><button role="tab" id="t2" aria-selected="false">デッキ相性</button><button role="tab" id="t3" aria-selected="false">プレイ分析</button></nav>
   <span id="msg" role="status"></span>
   <button id="sync">ログを今すぐ確認</button>
   <button id="folder">保存フォルダーを開く</button>
@@ -128,20 +128,6 @@ a{color:var(--accent)}[hidden]{display:none!important}
       <section><h2>マリガン</h2><div class="scroll" id="aMull"></div></section>
     </div>
     <section><h2>カード別の勝率</h2><div class="sub">「引いた」は初手を含めて手札に来た試合です。差が大きいほど、引いた試合でよく勝っています。長い試合ほど多く引くため、序盤で決まる試合の影響も受けます。カードが多いほど、偶然「差あり」になるものも出ます。</div><div class="scroll" id="aCards"></div></section>
-  </div>
-  <div id="p4" hidden>
-    <div class="bar">
-      <label>フォーマット <select id="cFmt"><option value="Standard">スタンダード</option><option value="Pioneer">パイオニア</option></select></label>
-      <label>期間 <select id="cDays"><option value="30">30日間</option><option value="60" selected>60日間</option><option value="90">90日間</option></select></label>
-      <label><input type="checkbox" id="cSide"> サイドボードも含める</label>
-    </div>
-    <div class="tiles" id="cWc"></div>
-    <section><h2>作りやすい大会デッキ</h2>
-      <div class="sub">MTGAのログには所持カードの一覧がないため、デッキの中身から推定しています。対戦で使ったデッキのカードは「確実」、保存しただけのデッキのカードは「推定」です。どのデッキにも入れていないカードは、持っていても不足と数えます。行を押すと、カードごとに所持枚数を直せます。</div>
-      <div id="cInfo" class="sub"></div>
-      <div class="scroll" id="cList"></div>
-    </section>
-    <div class="sub">必要数の「2〜5」は、推定の分を持っていれば2枚、持っていなければ5枚という意味です。デッキの種類ごとに、一番作りやすいリストを1つ選んでいます。勝率は大会（主にBO3）でのその種類全体の成績です。</div>
   </div>
 </main>
 <div id="tip"></div>
@@ -249,33 +235,11 @@ async function drawMyDeck(){
   if(!rows.length){$('myOut').innerHTML=byArch?`<div class="empty">「${esc(d.arch)}」の対戦データが大会にありません。「分類」で近いデッキを選ぶと、その相性を表示します。</div>`:'<div class="empty">似ているデッキの対戦記録がありません</div>';return}
   $('myOut').innerHTML=`<table><thead><tr><th>相手のデッキ</th><th class="n">使用率</th><th>判定</th><th class="n">大会での勝率</th><th>95%信頼区間（中央の線が50%）</th><th class="n">自分の戦績</th></tr></thead><tbody>${rows.map(a=>{const c=cs[a.name],o=own.get(a.name);return`<tr><td>${esc(a.name)}</td><td class="n">${(a.share*100).toFixed(1)}%</td><td class="nw">${c?`<span class="res ${stat(c)[0]}" style="min-width:0">${stat(c)[1]}</span>`:'—'}</td><td class="n">${c?`${pct(c[0]/c[1])}（${c[1]}試合）`:'—'}</td><td>${c?ciHtml(c,tipOf(who,a.name,c)):'—'}</td><td class="n">${o?`${o.w}勝 ${o.l}敗`:'—'}</td></tr>`}).join('')}</tbody></table>`;
 }
-async function loadState(){S=await api('/api/state');lastSync=S.synced;drawMine();if(M)drawMeta();else if(!$('p2').hidden)await loadMeta();if(!$('p3').hidden)await loadAnalysis();if(!$('p4').hidden)await loadCraft()}
+async function loadState(){S=await api('/api/state');lastSync=S.synced;drawMine();if(M)drawMeta();else if(!$('p2').hidden)await loadMeta();if(!$('p3').hidden)await loadAnalysis()}
 async function loadMeta(){M=await api(`/api/meta?format=${$('mFmt').value}&days=${$('mDays').value}`);opts($('myDeck'),S.decks.filter(d=>d.format===$('mFmt').value).map(d=>[d.name,d.name]));drawMeta()}
 const fail=e=>msg(e.message,1);
-let cSeq=0,C=null;const cOpen=new Set(),RAR=['コモン','アンコモン','レア','神話レア'],ST=[['w','所持カードで作れる'],['w','すぐ作れる'],['','作れる可能性あり'],['l','足りない']];
-async function loadCraft(){
-  const seq=++cSeq;if(!C)$('cList').innerHTML='<div class="empty">デッキを探しています</div>';
-  const c=await api('/api/craft?'+new URLSearchParams({format:$('cFmt').value,days:$('cDays').value,side:$('cSide').checked?1:0}));if(seq!==cSeq)return;C=c;drawCraft()}
-function drawCraft(){
-  $('cWc').innerHTML=RAR.map((r,i)=>`<div class="tile"><span class="sub">ワイルドカード（${r}）</span><b>${C.wc?C.wc[i]:'—'}</b></div>`).join('');
-  $('cInfo').textContent=C.wc?`ワイルドカードは ${new Date(C.wc_at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'})} に起動したMTGAの記録です。所持が確実なカード: ${C.known}種類`:'ワイルドカードの枚数がまだ記録されていません。MTGAを起動してから、ログを確認してください。';
-  const rng=(a,b)=>a===b?(a||'—'):`${a}〜${b}`,ds=C.decks;
-  $('cList').innerHTML=!C.catalog?'<div class="empty">MTGAのカード情報が見つかりません</div>':!C.tournaments?'<div class="empty">「デッキ相性」で大会データを更新すると、提案できるようになります</div>':!ds.length?'<div class="empty">この期間の大会デッキがありません</div>':
-    `<table><thead><tr><th>デッキ</th><th>判定</th>${RAR.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">大会での勝率</th><th class="n">使用率</th><th>リストの大会</th></tr></thead><tbody>${ds.map((d,i)=>`<tr class="row" tabindex="0" data-c="${i}"><td>${esc(d.arch)}</td><td class="nw"><span class="res ${ST[d.status][0]}">${ST[d.status][1]}</span>${d.status===3?`<div class="sub">あと ${d.short.map((s,j)=>s?RAR[j]+s:'').filter(Boolean).join('、')}</div>`:''}</td>${d.lo.map((a,j)=>`<td class="n">${rng(a,d.hi[j])}</td>`).join('')}<td class="n">${d.n?`${pct(d.w/d.n)} <span class="sub">${d.n}試合</span>`:'—'}</td><td class="n">${(d.share*100).toFixed(1)}%</td><td>${esc(d.date)} ${esc(d.event)}</td></tr>`).join('')}</tbody></table>`;
-  document.querySelectorAll('tr[data-c]').forEach(tr=>{const d=ds[tr.dataset.c],go=()=>{const n=tr.nextElementSibling;if(n&&n.className==='det'){cOpen.delete(d.arch);return n.remove()}cOpen.add(d.arch);craftDetail(tr,d)};
-    if(cOpen.has(d.arch))craftDetail(tr,d);tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
-}
-function craftDetail(tr,d){
-  const miss=d.cards.filter(c=>c.sure<c.need||c.manual),have=d.cards.filter(c=>!miss.includes(c));
-  const how=c=>c.manual?'手動':c.maybe>c.sure?`保存デッキに${c.maybe}枚`:'';
-  tr.insertAdjacentHTML('afterend',`<tr class="det"><td colspan="9">${miss.length?`<table style="max-width:760px"><thead><tr><th>確認が必要なカード</th><th>レアリティ</th><th class="n">必要</th><th>所持枚数</th><th></th></tr></thead><tbody>${miss.map(c=>`<tr><td title="${esc(c.en)}">${esc(c.ja)}</td><td>${RAR[c.r]}</td><td class="n">${c.need}</td><td><select data-k="${esc(c.key)}" aria-label="${esc(c.ja)}の所持枚数"><option value="">${c.manual?'自動に戻す':`自動（${c.sure}枚）`}</option>${[0,1,2,3,4].map(n=>`<option ${c.manual&&c.sure===n?'selected':''}>${n}</option>`).join('')}</select></td><td class="sub">${how(c)}</td></tr>`).join('')}</tbody></table>`:'<div>すべてのカードを持っています。</div>'}${have.length?`<p>所持: ${have.map(c=>`${c.need} ${esc(c.ja)}`).join('、')}</p>`:''}<button type="button" class="copy">MTGA用にコピー</button> ${/^https:\/\//.test(d.uri||'')?`<a href="${esc(d.uri)}" target="_blank" rel="noopener">大会のページ</a>`:''}</td></tr>`);
-  const n=tr.nextElementSibling;
-  n.querySelectorAll('select').forEach(s=>s.onchange=async()=>{try{await api('/api/owned',{name:s.dataset.k,n:s.value});s.blur();await loadCraft();msg('所持枚数を保存しました')}catch(e){fail(e)}});
-  n.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(d.text);msg('コピーしました。MTGAのデッキ画面で「インポート」を押してください。')}catch(e){msg('コピーできませんでした',1)}};
-}
-function tab(n){[1,2,3,4].forEach(i=>{$('p'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)});if(n===2&&S)loadMeta().catch(fail);if(n===3&&S)loadAnalysis().catch(fail);if(n===4)loadCraft().catch(fail)}
-$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);
-['cFmt','cDays','cSide'].forEach(i=>$(i).onchange=()=>loadCraft().catch(fail));
+function tab(n){[1,2,3].forEach(i=>{$('p'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)});if(n===2&&S)loadMeta().catch(fail);if(n===3&&S)loadAnalysis().catch(fail)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 ['aDays','aDeck','aEvent'].forEach(i=>$(i).onchange=()=>loadAnalysis().catch(fail));
 ['fDays','fDeck','fEvent','fPc'].forEach(i=>$(i).onchange=drawMine);
 ['mFmt','mDays'].forEach(i=>$(i).onchange=()=>loadMeta().catch(fail));
@@ -289,7 +253,7 @@ $('quit').onclick=async()=>{try{await api('/api/quit',{});stopped=true;msg('終�
 async function poll(){if(stopped)return;try{const s=await api('/api/status'),b=s.busy&&s.kind!=='auto';
   $('sync').disabled=$('mUpd').disabled=b;
   if(s.error)msg(s.error,1);else if(b)msg(s.text);else if(wasBusy)msg(s.text);
-  if(!document.querySelector('.fix input:focus,.det select:focus')&&((wasBusy&&!b)||(!s.busy&&s.synced!==lastSync))){await loadState();if(!$('p2').hidden)await loadMeta()}
+  if(!document.querySelector('.fix input:focus')&&((wasBusy&&!b)||(!s.busy&&s.synced!==lastSync))){await loadState();if(!$('p2').hidden)await loadMeta()}
   wasBusy=b}catch(e){msg('アプリとの接続が切れました。「MTGA戦績.bat」を開き直してください。',1)}}
 (async()=>{msg('読み込み中');try{await loadState();if($('msg').textContent.startsWith('読み込み中'))msg('')}catch(e){fail(e)}setInterval(()=>poll(),2000)})();
 document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]'),p=$('tip');if(!t){p.style.display='none';return}
