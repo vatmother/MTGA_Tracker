@@ -23,7 +23,7 @@ OLD_DIR = None if os.environ.get('MTGA_TRACKER_DATA') else os.path.join(os.path.
 REMOTE = 'remote'   # 他のPCのログの名前は remote/PC名/ファイル名
 DB_PATH = os.path.join(DATA_DIR, 'tracker.sqlite')
 CSV_PATH = os.path.join(DATA_DIR, '戦績.csv')
-PARSER_VERSION = 4
+PARSER_VERSION = 3
 
 INSTALL_DIRS = [p for p in (
     os.environ.get('MTGA_DIR'),
@@ -222,7 +222,6 @@ class LogParser(object):
         self.user_id = None
         self.seen = {'gre': 0, 'room': 0, 'pairing': 0, 'errors': 0, 'detailed': None}
         self.last_bad = False
-        self.assets = {}
 
     def feed(self, line):
         """1行の失敗で全体を止めない。失敗数は形式変更の検知に使う。"""
@@ -245,33 +244,7 @@ class LogParser(object):
             # 書き込み途中の最終行は異常ではないので、次の行が来てから数える
             self.last_bad = True
 
-    def _assets(self, line):
-        """ワイルドカードの枚数と、保存しているデッキの中身。所持カードの推定に使う。"""
-        try:
-            o = json.JSONDecoder().raw_decode(line[line.find('{'):])[0]
-            i = o['InventoryInfo']
-            self.assets['wc'] = [int(i[k]) for k in ('WildCardCommons', 'WildCardUnCommons', 'WildCardRares', 'WildCardMythics')]
-            if o.get('DecksInternal'):
-                at = {s.get('DeckIdInternal'): _attrs(s) for s in o.get('DeckSummaries') or []}
-                decks = []
-                for k, d in o['DecksInternal'].items():
-                    n = {}
-                    for z in ('MainDeck', 'Sideboard', 'CommandZone', 'Companions'):
-                        for c in d.get(z) or []:
-                            n[str(c['cardId'])] = n.get(str(c['cardId']), 0) + int(c.get('quantity') or 0)
-                    a = at.get(k) or {}
-                    # 使ったあとに編集したデッキは、持っていないカードを足した可能性がある
-                    played = bool(a.get('LastPlayed')) and a['LastPlayed'] >= (a.get('LastUpdated') or '')
-                    decks.append([int(played), n])
-                self.assets['decks'] = decks
-            if o.get('CardMetadataInfo'):
-                self.assets['nocraft'] = o['CardMetadataInfo'].get('NonCraftableCardList') or []
-        except (ValueError, KeyError, TypeError, AttributeError):
-            pass  # 戦績の記録とは別なので、読めなくても異常として数えない
-
     def _feed(self, line):
-        if '"InventoryInfo"' in line:
-            self._assets(line)
         if 'Match to ' in line:
             m = re.search(r'Match to (\w{10,}):', line)
             if m:
@@ -436,7 +409,6 @@ def parse_archives(con, progress=None):
             continue
         for m in p.matches.values():
             _save(con, m, name)
-        _save_assets(con, p.assets, name)
         con.execute('INSERT OR REPLACE INTO health VALUES(?,?)', (name, json.dumps(file_health(p))))
         con.execute('UPDATE files SET parsed=? WHERE name=?', (PARSER_VERSION, name))
         con.commit()
@@ -511,17 +483,6 @@ def _content_warnings(hs):
     return out
 
 
-def _save_assets(con, new, name):
-    """所持に関する情報を、ログの開始時刻（UTC）が新しいものだけ残す。{項目: [時刻, 値]}"""
-    t = re.search(r'(\d\d)-(\d\d)-(\d{4}) (\d\d)\.(\d\d)\.(\d\d)', name)
-    at = '%s-%s-%sT%s:%s:%sZ' % (t.group(3), t.group(1), t.group(2), t.group(4), t.group(5), t.group(6)) if t else ''
-    old = get_setting(con, 'assets', {})
-    for k, v in new.items():
-        if k not in old or at >= old[k][0]:
-            old[k] = [at, v]
-    set_setting(con, 'assets', old)
-
-
 def _save(con, m, source):
     old = con.execute('SELECT result FROM matches WHERE match_id=?', (m['match_id'],)).fetchone()
     if old and old['result'] != '未完了' and m['result'] in ('未完了', '不明'):
@@ -561,31 +522,19 @@ class Cards(object):
         try:
             for k in range(0, len(need), 400):
                 part = need[k:k + 400]
-                q = ('SELECT c.GrpId, c.Types, c.Colors, c.Rarity, '
+                q = ('SELECT c.GrpId, c.Types, c.Colors, '
                      '(SELECT Loc FROM Localizations_enUS WHERE LocId=c.TitleId ORDER BY Formatted LIMIT 1), '
                      '(SELECT Loc FROM Localizations_jaJP WHERE LocId=c.TitleId ORDER BY Formatted LIMIT 1) '
                      'FROM Cards c WHERE c.GrpId IN (%s)' % ','.join('?' * len(part)))
-                for g, types, colors, rarity, en, ja in con.execute(q, part):
+                for g, types, colors, en, ja in con.execute(q, part):
                     clean = lambda s: re.sub(r'<[^>]+>', '', s or '')
                     en, ja = clean(en), re.sub('（[ぁ-ゖァ-ヺー]+）', '', clean(ja))  # ふりがな除去
                     if not ja or ja.startswith('#'):
                         ja = en
-                    self.cache[g] = {'en': en, 'ja': ja, 'colors': colors or '', 'rarity': rarity or 0,
+                    self.cache[g] = {'en': en, 'ja': ja, 'colors': colors or '',
                                      'land': '5' in (types or '').split(',')}
         finally:
             con.close()
-
-    def all(self):
-        """トークンを除く全カードの {ID: カード}。別イラスト版も含む。"""
-        db = self._db()
-        if not db:
-            return {}
-        try:
-            ids = [g for g, in db.execute('SELECT GrpId FROM Cards WHERE IsToken=0').fetchall()]
-        finally:
-            db.close()
-        self.load(ids)
-        return {g: self.cache[g] for g in ids if g in self.cache}
 
     def names(self):
         """全カードの {英語名: (日本語名, 土地か)}。初回だけ読み込む。"""
@@ -604,7 +553,7 @@ class Cards(object):
         return self._names
 
     def get(self, i):
-        return self.cache.get(i) or {'en': '#%s' % i, 'ja': '#%s' % i, 'colors': '', 'rarity': 0, 'land': False}
+        return self.cache.get(i) or {'en': '#%s' % i, 'ja': '#%s' % i, 'colors': '', 'land': False}
 
 
 def write_csv(rows):
