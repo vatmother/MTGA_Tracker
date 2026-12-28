@@ -151,6 +151,7 @@ def update(con, days, progress):
             con.execute('INSERT OR REPLACE INTO tournaments VALUES(?,?,?,?,?,?,?,?)', (
                 x[0], x[1], x[2], x[3], (t.get('Date') or '')[:10], t.get('Name'), t.get('Uri'), blob))
     mtgalog.set_setting(con, 'meta_updated', datetime.now().strftime('%Y-%m-%d %H:%M'))
+    mtgalog.set_setting(con, 'meta_export', True)  # ほかのPCへ渡す（share.sync_meta）
     con.commit()
     return len(todo) - failed, failed
 

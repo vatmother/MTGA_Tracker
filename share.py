@@ -2,7 +2,7 @@
 """アプリのフォルダーをDropboxなどに置いて、複数のPCの記録をまとめる。
 
 Log/PC名/   ログ（UTC_Log….log.gz）。全PCが読み、書くのは自分のフォルダーだけ
-Data/PC名/  そのPCのデータベース、戦績.csv、設定（settings.json）
+Data/PC名/  そのPCのデータベース、戦績.csv、設定（settings.json）、取得した大会データ（meta.zip）
 PCごとに書き込む場所を分けているので、同時に使っても互いのファイルを壊さない。
 """
 import glob
@@ -13,6 +13,8 @@ import shutil
 import sqlite3
 import struct
 import time
+import zipfile
+import zlib
 
 import mtgalog
 
@@ -159,6 +161,77 @@ def sync_decks(con):
             mtgalog.replace(path + '.tmp', path)
     con.commit()
     return int(bool(changed))
+
+
+# ---------------------------------------------------------------- 大会データの共有
+META = 'meta.zip'  # index.json（更新日時と大会の一覧）、rules.zip（分類ルール）、0,1,2…（大会ごとのデータ）
+COLS = 'path,sha,format,source,date,name,uri'
+
+
+def sync_meta(con):
+    """ほかのPCが取得した大会データを取り込み、このPCで取得した分を書き出す。取り込んだら1を返す。"""
+    n = _import_meta(con)
+    # 共有に対応する前から持っていたデータも、一度だけ書き出す
+    if mtgalog.get_setting(con, 'meta_export', bool(mtgalog.get_setting(con, 'meta_updated'))):
+        try:
+            _export_meta(con)
+            mtgalog.set_setting(con, 'meta_export', False)
+        except OSError:
+            pass  # 同期中で書けないときは次回に回す
+    con.commit()
+    return n
+
+
+def _export_meta(con):
+    rows = con.execute('SELECT %s,data FROM tournaments ORDER BY path' % COLS).fetchall()
+    path = os.path.join(mtgalog.DATA_DIR, META)
+    with zipfile.ZipFile(path + '.tmp', 'w') as z:
+        z.writestr('index.json', json.dumps({'updated': mtgalog.get_setting(con, 'meta_updated'),
+                                             'rows': [list(r)[:-1] for r in rows]}, ensure_ascii=False))
+        z.write(os.path.join(mtgalog.DATA_DIR, 'archetype_rules.zip'), 'rules.zip')
+        for i, r in enumerate(rows):
+            z.writestr(str(i), r['data'])
+    mtgalog.replace(path + '.tmp', path)
+
+
+def _import_meta(con):
+    seen, got = mtgalog.get_setting(con, 'meta_seen', {}), 0
+    for path in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(mtgalog.DATA_DIR)), '*', META))):
+        pc = os.path.basename(os.path.dirname(path))
+        if os.path.normcase(os.path.dirname(path)) == os.path.normcase(mtgalog.DATA_DIR):
+            continue
+        try:
+            st = os.stat(path)
+            mark = [st.st_size, int(st.st_mtime)]
+            if seen.get(pc) == mark:
+                continue
+            mine = mtgalog.get_setting(con, 'meta_updated') or ''
+            have = {r['path']: r['sha'] for r in con.execute('SELECT path,sha FROM tournaments')}
+            with zipfile.ZipFile(path) as z:
+                idx = json.loads(z.read('index.json').decode('utf-8'))
+                newer = idx['updated'] > mine  # 'YYYY-MM-DD HH:MM'
+                add = [(r, z.read(str(i))) for i, r in enumerate(idx['rows'])
+                       if r[0] not in have or (newer and have[r[0]] != r[1])]
+                rules = z.read('rules.zip') if newer else None
+            for r, data in add:
+                json.loads(zlib.decompress(data).decode('utf-8'))['decks']
+            if newer:
+                dst = os.path.join(mtgalog.DATA_DIR, 'archetype_rules.zip')
+                with open(dst + '.tmp', 'wb') as f:
+                    f.write(rules)
+                mtgalog.replace(dst + '.tmp', dst)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile, zlib.error):
+            continue  # 同期途中のファイルは次回に読む
+        con.executemany('INSERT OR REPLACE INTO tournaments VALUES(?,?,?,?,?,?,?,?)', [tuple(r) + (d,) for r, d in add])
+        if newer:
+            if not mine:
+                mtgalog.set_setting(con, 'meta_export', False)  # もらっただけのデータは書き出さない
+            mtgalog.set_setting(con, 'meta_updated', idx['updated'])
+        seen[pc] = mark
+        mtgalog.set_setting(con, 'meta_seen', seen)
+        con.commit()
+        got = got or int(bool(add) or newer)
+    return got
 
 
 def info(con):

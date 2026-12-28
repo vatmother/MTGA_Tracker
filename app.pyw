@@ -122,7 +122,7 @@ def my_decks(con):
 def sync(con):
     """新しいログがあれば退避・解析してCSVを更新する。"""
     share.scan(con)
-    n = mtgalog.archive_logs(con) + share.sync_decks(con)
+    n = mtgalog.archive_logs(con) + share.sync_decks(con) + share.sync_meta(con)
     n += mtgalog.parse_archives(con, lambda t: status.update(text=t))
     if n or not os.path.exists(mtgalog.CSV_PATH):
         ok = mtgalog.write_csv(matches(con))
@@ -159,7 +159,9 @@ def run_job(kind, fn):
 
 def meta_job(days):
     def fn(con):
+        share.sync_meta(con)  # ほかのPCが取得済みの分は、ダウンロードし直さない
         got, failed = metagame.update(con, days, lambda t: status.update(text=t))
+        share.sync_meta(con)
         status['text'] = '大会データを%d件追加しました%s' % (got, '（%d件は取得失敗）' % failed if failed else '')
         mtgalog.write_csv(matches(con))
     return fn
